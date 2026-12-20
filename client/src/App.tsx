@@ -327,11 +327,13 @@ const MainAppContent: React.FC = () => {
 
 export function App() {
   return (
-    <AuthProvider>
-      <DataProvider>
-        <MainAppContent />
-      </DataProvider>
-    </AuthProvider>
+    <AuthGate>
+      <AuthProvider>
+        <DataProvider>
+          <MainAppContent />
+        </DataProvider>
+      </AuthProvider>
+    </AuthGate>
   );
 }
 
