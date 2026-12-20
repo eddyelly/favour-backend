@@ -87,6 +87,9 @@ npm run test:e2e
 npm run ci
 ```
 
+GitHub Actions starts PostgreSQL 16 for the quality gate, applies Prisma migrations, and then runs `npm run ci`. The school-record API tests need that database on `localhost:5432`.
+
+
 ## Prisma workflow
 
 ```bash
