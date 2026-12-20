@@ -17,7 +17,7 @@
     "test:api": "npm run test --workspace=favour-schools-api",
     "test:frontend": "npm run verify --workspace=favour-schools-client",
     "test:e2e": "npm run test:e2e --workspace=favour-schools-client",
-    "ci": "npm run prisma:generate --workspace=favour-schools-api && npm run lint:client && npm run build:server && npm run build:client && npm run test:api && npm run test:frontend && npm run test:e2e",
+    "ci": "npm run prisma:generate --workspace=favour-schools-api && npm run prisma:deploy --workspace=favour-schools-api && npm run lint:client && npm run build:server && npm run build:client && npm run test:api && npm run test:frontend && npm run test:e2e",
     "dev": "npm run dev --workspace=favour-schools-client",
     "build": "npm run build --workspace=favour-schools-client"
   },

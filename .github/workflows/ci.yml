@@ -13,6 +13,20 @@ jobs:
   quality:
     name: Quality gate
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: favour_school
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d favour_school"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/favour_school?schema=public
       DIRECT_URL: postgresql://ci:ci@localhost:5432/favour_school?schema=public
@@ -20,16 +34,19 @@ jobs:
       NODE_ENV: test
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Apply database migrations
+        run: npm run prisma:deploy --workspace=favour-schools-api
 
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
