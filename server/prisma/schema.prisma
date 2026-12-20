@@ -1,0 +1,1038 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  SYSTEM_ADMIN
+  SCHOOL_ADMIN
+  HEAD_TEACHER
+  ACADEMIC_OFFICER
+  TEACHER
+  CLASS_TEACHER
+  FINANCE_OFFICER
+  PROCUREMENT_OFFICER
+  STOREKEEPER
+  PARENT
+}
+
+enum StudentStatus {
+  APPLICANT
+  ACTIVE
+  GRADUATED
+  TRANSFERRED
+  WITHDRAWN
+  SUSPENDED
+}
+
+enum GuardianRelationship {
+  MOTHER
+  FATHER
+  GUARDIAN
+  SPONSOR
+  OTHER
+}
+
+enum StaffAccessRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTED
+}
+
+enum Arrangement {
+  DAY
+  TRANSPORT
+  BOARDING
+}
+
+enum AdmissionStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  ENROLLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  EXCUSED
+  UNEXCUSED
+}
+
+enum RecordStatus {
+  DRAFT
+  SUBMITTED
+  REVIEWED
+  APPROVED
+  REJECTED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PaymentStatus {
+  PENDING_VERIFICATION
+  VERIFIED
+  REJECTED
+  REVERSED
+}
+
+enum WorkflowStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTED
+  VOIDED
+}
+
+enum PurchaseOrderStatus {
+  REQUISITION
+  REQUESTED
+  APPROVED
+  ORDERED
+  RECEIVED
+  VERIFIED
+  PAYMENT_RECORDED
+  CANCELLED
+}
+
+enum StockMovementType {
+  DELIVERY_IN
+  INTERNAL_ISSUE
+  UNIFORM_SALE
+  CUSTOMER_RETURN
+  DAMAGED_LOSS
+  PHYSICAL_ADJUSTMENT
+}
+
+enum StockCategory {
+  UNIFORM
+  FOOD
+  GENERAL
+}
+
+enum MessageChannel {
+  SMS
+  EMAIL
+  IN_APP
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model School {
+  id           String   @id @default(cuid())
+  name         String
+  code         String   @unique
+  timezone     String   @default("Africa/Dar_es_Salaam")
+  currencyCode String   @default("TZS")
+  motto        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users                 User[]
+  academicYears         AcademicYear[]
+  sections              SchoolSection[]
+  classes               ClassRoom[]
+  students              Student[]
+  guardians             Guardian[]
+  auditLogs             AuditLog[]
+  staffAccessRequests   StaffAccessRequest[]
+  sequences             SequenceCounter[]
+  subjects              Subject[]
+  staffProfiles         StaffProfile[]
+  admissions            AdmissionApplication[]
+  attendanceRecords     AttendanceRecord[]
+  curriculumTopics      CurriculumTopic[]
+  lessonPlans           LessonPlan[]
+  examTemplates         ExamTemplate[]
+  marksheets            Marksheet[]
+  awards                AcademicAward[]
+  feeStructures         FeeStructure[]
+  invoices              Invoice[]
+  payments              Payment[]
+  concessions           FeeConcession[]
+  expenses              Expense[]
+  accounts              LedgerAccount[]
+  journals              JournalEntry[]
+  suppliers             Supplier[]
+  purchaseOrders        PurchaseOrder[]
+  stockItems            StockItem[]
+  stockMovements        StockMovement[]
+  uniformSales          UniformSale[]
+  cashHandovers         CashHandover[]
+  foodLogs              FoodDailyLog[]
+  storeIssues           StoreIssue[]
+  stockRequests         StockRequest[]
+  messages              OutboundMessage[]
+  notifications         Notification[]
+  staffTasks            StaffTask[]
+  dutyReports           DutyReport[]
+  referrals             StudentReferral[]
+  pointsAdjustments     PointsAdjustment[]
+  learningMaterials     LearningMaterial[]
+}
+
+model SequenceCounter {
+  schoolId String
+  key      String
+  value    Int    @default(0)
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@id([schoolId, key])
+}
+
+model StaffAccessRequest {
+  id                String                   @id @default(cuid())
+  schoolId          String
+  firstName         String
+  lastName          String
+  email             String
+  phone             String?
+  requestedRoles    Json
+  reason            String
+  status            StaffAccessRequestStatus @default(PENDING)
+  requestedByUserId String
+  approvedByUserId  String?
+  approvedAt        DateTime?
+  decisionNotes     String?
+  executedByUserId  String?
+  executedAt        DateTime?
+  provisionedUserId String?                  @unique
+  school            School                   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  requestedBy       User                     @relation("StaffAccessRequestRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  approvedBy        User?                    @relation("StaffAccessRequestApprover", fields: [approvedByUserId], references: [id], onDelete: Restrict)
+  executedBy        User?                    @relation("StaffAccessRequestExecutor", fields: [executedByUserId], references: [id], onDelete: Restrict)
+  provisionedUser   User?                    @relation("StaffAccessRequestProvisionedUser", fields: [provisionedUserId], references: [id], onDelete: Restrict)
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@index([schoolId, status])
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  schoolId           String
+  email              String
+  passwordHash       String
+  firstName          String
+  lastName           String
+  phone              String?
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  lastLoginAt        DateTime?
+  school             School    @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  roles              UserRoleGrant[]
+  auditLogs          AuditLog[]     @relation("ActorAuditLogs")
+  sessions           Session[]
+  staffProfile       StaffProfile?
+  requestedStaffAccessRequests StaffAccessRequest[] @relation("StaffAccessRequestRequester")
+  approvedStaffAccessRequests  StaffAccessRequest[] @relation("StaffAccessRequestApprover")
+  executedStaffAccessRequests  StaffAccessRequest[] @relation("StaffAccessRequestExecutor")
+  provisionedFromStaffAccessRequest StaffAccessRequest? @relation("StaffAccessRequestProvisionedUser")
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([schoolId, email])
+  @@index([schoolId, isActive])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
+model UserRoleGrant {
+  id        String   @id @default(cuid())
+  userId    String
+  role      UserRole
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, role])
+  @@index([role])
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  schoolId  String
+  name      String
+  startsOn  DateTime @db.Date
+  endsOn    DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  isClosed  Boolean  @default(false)
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  terms     Term[]
+  classes   ClassRoom[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, name])
+}
+
+model Term {
+  id             String       @id @default(cuid())
+  academicYearId String
+  name           String
+  startsOn       DateTime     @db.Date
+  endsOn         DateTime     @db.Date
+  isClosed       Boolean      @default(false)
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([academicYearId, name])
+}
+
+model SchoolSection {
+  id        String      @id @default(cuid())
+  schoolId  String
+  name      String
+  sortOrder Int
+  school    School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  classes   ClassRoom[]
+  subjects  Subject[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([schoolId, name])
+  @@unique([schoolId, sortOrder])
+}
+
+model ClassRoom {
+  id                 String        @id @default(cuid())
+  schoolId           String
+  sectionId          String
+  academicYearId     String
+  name               String
+  gradeLevel         String
+  classTeacherUserId String?
+  school             School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  section            SchoolSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  academicYear       AcademicYear  @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  students           Student[]
+  assignments        TeacherAssignment[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@unique([academicYearId, name])
+  @@index([schoolId, sectionId])
+}
+
+model Subject {
+  id        String         @id @default(cuid())
+  schoolId  String
+  sectionId String?
+  name      String
+  code      String
+  school    School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  section   SchoolSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  assignments TeacherAssignment[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([schoolId, code])
+}
+
+model TeacherAssignment {
+  id             String    @id @default(cuid())
+  schoolId       String
+  staffProfileId String
+  classRoomId    String
+  subjectId      String?
+  isClassTeacher Boolean   @default(false)
+  staffProfile   StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Cascade)
+  classRoom      ClassRoom @relation(fields: [classRoomId], references: [id], onDelete: Cascade)
+  subject        Subject?  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+
+  @@index([schoolId, classRoomId])
+}
+
+model StaffProfile {
+  id              String   @id @default(cuid())
+  schoolId        String
+  userId          String?  @unique
+  employeeNumber  String
+  firstName       String
+  lastName        String
+  email           String
+  phone           String?
+  department      String?
+  qualifications  Json
+  status          String   @default("Active")
+  currentPoints   Int      @default(0)
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user            User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  assignments     TeacherAssignment[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([schoolId, employeeNumber])
+  @@index([schoolId, status])
+}
+
+model Student {
+  id                 String        @id @default(cuid())
+  schoolId           String
+  currentClassId     String?
+  admissionNumber    String
+  firstName          String
+  middleName         String?
+  lastName           String
+  dateOfBirth        DateTime      @db.Date
+  gender             String
+  status             StudentStatus @default(APPLICANT)
+  arrangement        Arrangement   @default(DAY)
+  previousSchool     String?
+  transferReason     String?
+  withdrawalReason   String?
+  residentialAddress String?
+  emergencyContact   String?
+  attendancePercent  Int           @default(100)
+  school             School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  currentClass       ClassRoom?    @relation(fields: [currentClassId], references: [id], onDelete: SetNull)
+  guardianLinks      StudentGuardian[]
+  documents          StudentDocument[]
+  activities         StudentActivity[]
+  transport          TransportAssignment?
+  boarding           BoardingAssignment?
+  attendanceRecords  AttendanceRecord[]
+  invoices           Invoice[]
+  payments           Payment[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  @@unique([schoolId, admissionNumber])
+  @@index([schoolId, status])
+  @@index([currentClassId])
+}
+
+model Guardian {
+  id         String            @id @default(cuid())
+  schoolId   String
+  firstName  String
+  lastName   String
+  phone      String
+  email      String?
+  address    String?
+  nationalId String?
+  occupation String?
+  school     School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  students   StudentGuardian[]
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  @@index([schoolId, phone])
+}
+
+model StudentGuardian {
+  studentId    String
+  guardianId   String
+  relationship GuardianRelationship
+  isPrimary    Boolean              @default(false)
+  canCollect   Boolean              @default(true)
+  isEmergency  Boolean              @default(false)
+  student      Student              @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian     Guardian             @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  createdAt    DateTime             @default(now())
+
+  @@id([studentId, guardianId])
+  @@index([guardianId])
+}
+
+model TransportAssignment {
+  id            String  @id @default(cuid())
+  studentId     String  @unique
+  routeName     String
+  busNumber     String?
+  monthlyFeeTzs Int     @default(0)
+  student       Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model BoardingAssignment {
+  id            String  @id @default(cuid())
+  studentId     String  @unique
+  dormitoryName String
+  bedNumber     String?
+  matronContact String?
+  termFeeTzs    Int     @default(0)
+  student       Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model StudentDocument {
+  id         String   @id @default(cuid())
+  studentId  String
+  title      String
+  type       String
+  fileName   String
+  verified   Boolean  @default(false)
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  uploadedAt DateTime @default(now())
+}
+
+model StudentActivity {
+  id              String   @id @default(cuid())
+  studentId       String
+  title           String
+  category        String
+  description     String
+  activityDate    DateTime @db.Date
+  consentObtained Boolean  @default(false)
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model AdmissionApplication {
+  id              String          @id @default(cuid())
+  schoolId        String
+  applicantName   String
+  gender          String
+  dateOfBirth     DateTime        @db.Date
+  targetClassName String
+  academicYear    String
+  guardianName    String
+  guardianPhone   String
+  previousSchool  String?
+  status          AdmissionStatus @default(SUBMITTED)
+  reviewNotes     String?
+  enrolledStudentId String?
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([schoolId, status])
+}
+
+model AttendanceRecord {
+  id          String           @id @default(cuid())
+  schoolId    String
+  studentId   String
+  classRoomId String?
+  date        DateTime         @db.Date
+  status      AttendanceStatus
+  arrivalTime String?
+  reason      String?
+  recordedBy  String
+  school      School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student     Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([studentId, date])
+  @@index([schoolId, date])
+}
+
+model CurriculumTopic {
+  id                     String       @id @default(cuid())
+  schoolId               String
+  className              String
+  subject                String
+  term                   String
+  topicTitle             String
+  plannedCompletionDate  DateTime     @db.Date
+  actualCompletionDate   DateTime?    @db.Date
+  status                 String       @default("Planned")
+  delayReason            String?
+  teacherRemarks         String?
+  teacherName            String
+  school                 School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt              DateTime     @default(now())
+  updatedAt              DateTime     @updatedAt
+
+  @@index([schoolId, className, subject])
+}
+
+model LessonPlan {
+  id                 String       @id @default(cuid())
+  schoolId           String
+  teacherName        String
+  subject            String
+  className          String
+  term               String
+  weekNumber         Int
+  topic              String
+  learningObjectives String
+  status             RecordStatus @default(DRAFT)
+  reviewRemarks      String?
+  school             School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+}
+
+model ExamTemplate {
+  id           String       @id @default(cuid())
+  schoolId     String
+  title        String
+  code         String
+  academicYear String
+  term         String
+  totalMarks   Int
+  sections     Json
+  status       RecordStatus @default(DRAFT)
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([schoolId, code])
+}
+
+model Marksheet {
+  id           String       @id @default(cuid())
+  schoolId     String
+  className    String
+  subject      String
+  examName     String
+  term         String
+  academicYear String
+  status       RecordStatus @default(DRAFT)
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  entries      MarkEntry[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([schoolId, className, subject, examName, term, academicYear])
+}
+
+model MarkEntry {
+  id          String    @id @default(cuid())
+  marksheetId String
+  studentId   String
+  score       Int
+  maxScore    Int       @default(100)
+  grade       String
+  remarks     String?
+  marksheet   Marksheet @relation(fields: [marksheetId], references: [id], onDelete: Cascade)
+
+  @@unique([marksheetId, studentId])
+}
+
+model AcademicAward {
+  id                     String @id @default(cuid())
+  schoolId               String
+  academicYear           String
+  category               String
+  studentId              String
+  studentName            String
+  className              String
+  subject                String?
+  averageScore           Int
+  awardTitle             String
+  calculationMethodNotes String
+  school                 School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt              DateTime @default(now())
+}
+
+model FeeStructure {
+  id           String @id @default(cuid())
+  schoolId     String
+  academicYear String
+  section      String
+  category     String
+  classes      String
+  tuitionTzs   Int
+  foodTzs      Int
+  booksTzs     Int
+  uniformTzs   Int
+  diaryTzs     Int
+  extraTzs     Int    @default(0)
+  totalTzs     Int
+  installments Json
+  school       School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Invoice {
+  id            String   @id @default(cuid())
+  schoolId      String
+  studentId     String
+  invoiceNumber String
+  academicYear  String
+  term          String
+  amountTzs     Int
+  discountTzs   Int      @default(0)
+  paidTzs       Int      @default(0)
+  status        String   @default("Open")
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([schoolId, invoiceNumber])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  schoolId        String
+  studentId       String
+  receiptNumber   String
+  amountTzs       Int
+  paymentDate     DateTime      @db.Date
+  paymentMethod   String
+  referenceNumber String
+  status          PaymentStatus @default(VERIFIED)
+  recordedBy      String
+  notes           String?
+  school          School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student         Student       @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  createdAt       DateTime      @default(now())
+
+  @@unique([schoolId, receiptNumber])
+}
+
+model FeeConcession {
+  id          String         @id @default(cuid())
+  schoolId    String
+  studentId   String
+  amountTzs   Int
+  reason      String
+  status      WorkflowStatus @default(PENDING)
+  requestedBy String
+  decidedBy   String?
+  school      School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+model Expense {
+  id            String         @id @default(cuid())
+  schoolId      String
+  date          DateTime       @db.Date
+  category      String
+  description   String
+  amountTzs     Int
+  paidTo        String
+  paymentMethod String
+  status        WorkflowStatus @default(PENDING)
+  approvedBy    String?
+  school        School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model LedgerAccount {
+  id       String  @id @default(cuid())
+  schoolId String
+  code     String
+  name     String
+  type     String
+  school   School  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  lines    JournalLine[]
+
+  @@unique([schoolId, code])
+}
+
+model JournalEntry {
+  id           String        @id @default(cuid())
+  schoolId     String
+  date         DateTime      @db.Date
+  reference    String
+  description  String
+  sourceModule String
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  lines        JournalLine[]
+  createdAt    DateTime      @default(now())
+
+  @@index([schoolId, date])
+}
+
+model JournalLine {
+  id        String        @id @default(cuid())
+  journalId String
+  accountId String
+  debitTzs  Int           @default(0)
+  creditTzs Int           @default(0)
+  journal   JournalEntry  @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  account   LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  schoolId  String
+  name      String
+  phone     String?
+  email     String?
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([schoolId, name])
+}
+
+model PurchaseOrder {
+  id                   String              @id @default(cuid())
+  schoolId             String
+  orderNumber          String
+  supplierName         String
+  requestedBy          String
+  justification        String?
+  expectedDeliveryDate DateTime?           @db.Date
+  status               PurchaseOrderStatus @default(REQUESTED)
+  totalTzs             Int
+  approvedBy           String?
+  verifiedBy           String?
+  paymentReference     String?
+  school               School              @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  lines                PurchaseOrderLine[]
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  @@unique([schoolId, orderNumber])
+}
+
+model PurchaseOrderLine {
+  id                 String        @id @default(cuid())
+  purchaseOrderId    String
+  stockItemId        String?
+  description        String
+  quantityRequested  Int
+  quantityReceived   Int           @default(0)
+  unitPriceTzs       Int
+  purchaseOrder      PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+}
+
+model StockItem {
+  id               String        @id @default(cuid())
+  schoolId         String
+  category         StockCategory
+  name             String
+  sku              String
+  size             String?
+  unit             String
+  quantityOnHand   Int           @default(0)
+  reorderThreshold Int           @default(0)
+  purchaseCostTzs  Int           @default(0)
+  sellingPriceTzs  Int           @default(0)
+  school           School        @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  movements        StockMovement[]
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@unique([schoolId, sku])
+}
+
+model StockMovement {
+  id                String            @id @default(cuid())
+  schoolId          String
+  stockItemId       String
+  movementType      StockMovementType
+  quantityChanged   Int
+  resultingBalance  Int
+  referenceDocument String
+  recordedBy        String
+  remarks           String?
+  school            School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  stockItem         StockItem         @relation(fields: [stockItemId], references: [id], onDelete: Restrict)
+  createdAt         DateTime          @default(now())
+}
+
+model UniformSale {
+  id              String   @id @default(cuid())
+  schoolId        String
+  receiptNumber   String
+  stockItemId     String
+  quantity        Int
+  totalTzs        Int
+  recipientName   String
+  paymentMethod   String
+  paymentStatus   String
+  issuedBy        String
+  school          School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt       DateTime @default(now())
+
+  @@unique([schoolId, receiptNumber])
+}
+
+model CashHandover {
+  id                 String         @id @default(cuid())
+  schoolId           String
+  voucherNumber      String
+  date               DateTime       @db.Date
+  storekeeperName    String
+  collectedTzs       Int
+  countedTzs         Int
+  discrepancyTzs     Int
+  status             WorkflowStatus @default(PENDING)
+  verifiedBy         String?
+  school             School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+
+  @@unique([schoolId, voucherNumber])
+}
+
+model FoodDailyLog {
+  id            String   @id @default(cuid())
+  schoolId      String
+  date          DateTime @db.Date
+  itemName      String
+  unit          String
+  openingStock  Int
+  receivedToday Int
+  issuedToday   Int
+  spoiledWasted Int
+  closingStock  Int
+  recordedBy    String
+  notes         String?
+  school        School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+}
+
+model StoreIssue {
+  id           String   @id @default(cuid())
+  schoolId     String
+  stockItemId  String
+  quantity     Int
+  issuedTo     String
+  purpose      String
+  authorizedBy String
+  school       School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+}
+
+model StockRequest {
+  id                String         @id @default(cuid())
+  schoolId          String
+  stockItemId       String
+  requestedQuantity Int
+  reason            String
+  requestedBy       String
+  status            WorkflowStatus @default(PENDING)
+  reviewedBy        String?
+  reviewNotes       String?
+  school            School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model StaffTask {
+  id                   String       @id @default(cuid())
+  schoolId             String
+  title                String
+  description          String
+  assignedToName       String
+  assignedBy           String
+  priority             String
+  deadline             DateTime     @db.Date
+  status               RecordStatus @default(DRAFT)
+  evidenceNotes        String?
+  supervisorComments   String?
+  school               School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+}
+
+model DutyReport {
+  id          String       @id @default(cuid())
+  schoolId    String
+  date        DateTime     @db.Date
+  teacherName String
+  summary     String
+  payload     Json
+  status      RecordStatus @default(DRAFT)
+  reviewedBy  String?
+  reviewComments String?
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@unique([schoolId, date])
+}
+
+model StudentReferral {
+  id            String         @id @default(cuid())
+  schoolId      String
+  teacherName   String
+  studentName   String
+  parentName    String
+  parentPhone   String
+  appliedClass  String
+  status        WorkflowStatus @default(PENDING)
+  pointsAwarded Int            @default(0)
+  school        School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model PointsAdjustment {
+  id          String   @id @default(cuid())
+  schoolId    String
+  staffName   String
+  points      Int
+  reason      String
+  category    String
+  adjustedBy  String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+}
+
+model LearningMaterial {
+  id          String   @id @default(cuid())
+  schoolId    String
+  title       String
+  subject     String
+  className   String
+  fileName    String
+  teacherName String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+}
+
+model OutboundMessage {
+  id              String         @id @default(cuid())
+  schoolId        String
+  subject         String
+  content         String
+  channel         MessageChannel
+  targetAudience  String
+  recipientCount  Int
+  senderName      String
+  status          MessageStatus  @default(QUEUED)
+  school          School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt       DateTime       @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  schoolId  String
+  userId    String?
+  title     String
+  message   String
+  type      String
+  read      Boolean  @default(false)
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  schoolId    String
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  ipAddress   String?
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  actor       User?    @relation("ActorAuditLogs", fields: [actorUserId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([schoolId, entityType, entityId])
+  @@index([actorUserId])
+}

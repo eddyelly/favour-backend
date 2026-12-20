@@ -1,0 +1,29 @@
+{
+  "name": "favour-schools",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": {
+    "packages": [
+      "client",
+      "server"
+    ]
+  },
+  "scripts": {
+    "dev:client": "npm run dev --workspace=favour-schools-client",
+    "dev:server": "npm run dev --workspace=favour-schools-api",
+    "build:client": "npm run build --workspace=favour-schools-client",
+    "build:server": "npm run build --workspace=favour-schools-api",
+    "lint:client": "npm run lint --workspace=favour-schools-client",
+    "test:api": "npm run test --workspace=favour-schools-api",
+    "test:frontend": "npm run verify --workspace=favour-schools-client",
+    "test:e2e": "npm run test:e2e --workspace=favour-schools-client",
+    "ci": "npm run prisma:generate --workspace=favour-schools-api && npm run lint:client && npm run build:server && npm run build:client && npm run test:api && npm run test:frontend && npm run test:e2e",
+    "dev": "npm run dev --workspace=favour-schools-client",
+    "build": "npm run build --workspace=favour-schools-client"
+  },
+  "optionalDependencies": {
+    "@rolldown/binding-win32-x64-msvc": "^1.2.16",
+    "@tailwindcss/oxide-win32-x64-msvc": "^4.3.4",
+    "lightningcss-win32-x64-msvc": "^1.33.0"
+  }
+}
